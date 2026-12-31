@@ -74,6 +74,26 @@ def test_noise_rng_is_local():
     assert before == after  # global RNG state untouched
 
 
+def test_fast_search_matches_chirp_recon():
+    import fast_search as FS
+    spec = _spec(600.3, 0.0, mode=0)
+    f0s = np.array([599.0, 600.3, 601.4])
+    h_fast = FS.candidate_harmonics(spec, DF, f0s, 0.0, n_harm=3, ker_half_len=30)
+    for i, f0 in enumerate(f0s):
+        h_ref = R._chirp_recon(spec, DF, f0, 0.0, 3, 30, 512, debugarray=True)[1:]
+        assert np.max(np.abs(h_fast[i] - h_ref)) < 1e-8
+
+
+def test_coarse_and_refine_find_chirp():
+    import fast_search as FS
+    s = myfuncs._signal_generate_chirp(TSAMP, DUR, 100.0, 20.0, 0.03, 0.0, 1, seed=1)
+    spec = np.fft.rfft(s)
+    cand = FS.coarse_search(spec, DF, np.linspace(99.0, 101.0, 41), [-20, 0, 20, 30], n_harm=3, ker_half_len=30, top_k=3)
+    assert abs(cand[0]["f1"] - 20.0) < 5
+    best = FS.refine(spec, DF, cand[0]["f0"], cand[0]["f1"], n_harm=3, ker_half_len=30)
+    assert abs(best["f0"] - 100.0) < 1.0 and abs(best["f1"] - 20.0) < 2.0
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):
